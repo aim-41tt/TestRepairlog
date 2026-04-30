@@ -1,0 +1,74 @@
+@use '../../../../styles/variables' as *;
+
+:host { display: block; }
+
+.financials {
+  border: 1px solid var(--border);
+  border-radius: $radius-md;
+  padding: $gap-md;
+  background: var(--bg-soft);
+
+  &__title {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: $gap-sm;
+  }
+
+  &__row {
+    display: flex;
+    gap: $gap-md;
+    flex-wrap: wrap;
+
+    @media (max-width: $bp-mobile) {
+      flex-direction: column;
+      gap: $gap-sm;
+    }
+  }
+
+  &__preview {
+    margin-top: $gap-md;
+    padding: $gap-sm $gap-md;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: $radius-sm;
+    font-size: 13px;
+  }
+
+  &__line {
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 0;
+
+    small { margin-left: 6px; }
+
+    &--total {
+      margin-top: 6px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      font-size: 14px;
+    }
+  }
+
+  &__discount {
+    color: var(--danger);
+  }
+
+  &__actions {
+    display: flex;
+    gap: $gap-sm;
+    align-items: center;
+    margin-top: $gap-md;
+    flex-wrap: wrap;
+  }
+
+  &__hint {
+    color: var(--warning);
+    font-size: 12px;
+    margin-left: $gap-xs;
+  }
+}
+
+.hint {
+  font-size: 13px;
+  color: var(--text-muted);
+}
