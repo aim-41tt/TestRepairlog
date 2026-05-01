@@ -1,0 +1,328 @@
+<app-page-layout role="technician">
+  @if (loading()) {
+    <p class="text-muted">Загрузка...</p>
+  } @else if (order()) {
+    <div class="page-header">
+      <div>
+        <h1>{{ order()!.orderNumber }}</h1>
+        <p class="text-muted">{{ order()!.clientFullName }} — {{ order()!.deviceDescription }}</p>
+      </div>
+       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        @if (canChangeStatus()) {
+           <select #statusSelect (change)="changeStatus(+$any($event.target).value, statusSelect)" style="padding:6px 10px;border-radius:4px;border:1px solid var(--border)">
+             <option value="0">Изменить статус...</option>
+            @for (s of statuses(); track s.id) {  <option [value]="s.id">{{ s.name }}</option> }
+           </select>
+        } @else {
+          @if (statusChangeDisabledReason(); as reason) {
+             <span class="badge badge--muted" [title]="reason">🔒 {{ reason }}</span>
+          }
+        }
+         <a class="btn btn--ghost" routerLink="/technician/my-orders">Назад</a>
+       </div>
+    </div>
+
+    <div class="tabs">
+      <span class="tab" [class.active]="activeTab() === 'info'" (click)="setTab('info')">Информация</span>
+      <span class="tab" [class.active]="activeTab() === 'diagnostics'" (click)="setTab('diagnostics')">Диагностика</span>
+      <span class="tab" [class.active]="activeTab() === 'works'" (click)="setTab('works')">Работы</span>
+      <span class="tab" [class.active]="activeTab() === 'materials'" (click)="setTab('materials')">Материалы</span>
+    </div>
+
+    <!-- Info tab -->
+    @if (activeTab() === 'info') {
+      <div class="card">
+        <div class="form-row">
+          <div><p class="text-muted" style="font-size:12px">Статус</p><p><span class="badge badge--info">{{ order()!.currentStatusName }}</span></p></div>
+          <div><p class="text-muted" style="font-size:12px">Приоритет</p><p><span class="badge badge--info">{{ order()!.priorityName }}</span></p></div>
+          <div><p class="text-muted" style="font-size:12px">Создана</p><p>{{ order()!.createdAt | date:'dd.MM.yyyy HH:mm' }}</p></div>
+        </div>
+        <p style="margin-top:16px"><strong>Описание:</strong> {{ order()!.clientComplaint }}</p>
+      </div>
+
+      @if (diagnostics().length) {
+        <div class="card" style="margin-top:16px">
+          <div class="card-title">Результаты диагностики</div>
+          @for (d of diagnostics(); track d.id) {
+            <div style="margin-bottom:12px">
+              <p><strong>{{ d.description }}</strong>@if (d.solution) { — {{ d.solution }}}</p>
+              <p class="text-muted" style="font-size:12px;margin-top:2px">{{ d.performedByName }} · {{ d.createdAt | date:'dd.MM.yyyy HH:mm' }}</p>
+            </div>
+          }
+        </div>
+      }
+
+      @if (works().length) {
+        <div class="card" style="margin-top:16px">
+          <div class="card-title">Выполненные работы</div>
+          @for (w of works(); track w.id) {
+            <p>{{ w.description }} — <strong>{{ w.price }} ₽</strong></p>
+          }
+        </div>
+      }
+
+      @if (statusHistory().length) {
+        <div class="card" style="margin-top:16px">
+          <div class="card-title">История статусов</div>
+          @for (h of statusHistory(); track h.id) {
+            <div style="margin-bottom:8px;padding-left:16px;border-left:3px solid var(--border)">
+              <p><span class="badge badge--info">{{ h.statusName }}</span></p>
+              <p class="text-muted" style="font-size:12px;margin-top:2px">{{ h.changedByName }} · {{ h.changedAt | date:'dd.MM.yyyy HH:mm' }}</p>
+              @if (h.comment) { <p style="font-size:13px;margin-top:2px">{{ h.comment }}</p> }
+            </div>
+          }
+        </div>
+      }
+
+    }
+
+    <!-- Diagnostics tab -->
+    @if (activeTab() === 'diagnostics') {
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-title">{{ editingDiagId() !== null ? 'Редактировать диагностику' : 'Добавить диагностику' }}</div>
+        <form [formGroup]="diagForm" (ngSubmit)="submitDiag()">
+          <div class="form-row">
+            <div class="form-group" style="flex:2"><label>Описание</label><input type="text" formControlName="description" /></div>
+            <div class="form-group"><label>Решение</label><input type="text" formControlName="solution" /></div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button type="submit" class="btn btn--primary">{{ editingDiagId() !== null ? 'Сохранить' : 'Добавить' }}</button>
+            @if (editingDiagId() !== null) {
+              <button type="button" class="btn btn--ghost" (click)="cancelEditDiag()">Отмена</button>
+            }
+          </div>
+        </form>
+      </div>
+      @for (d of diagnostics(); track d.id) {
+        <div class="card" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:flex-start">
+          <div>
+            <strong>{{ d.description }}</strong> — <span class="text-muted">{{ d.solution }}</span>
+            <p class="text-muted" style="font-size:12px;margin:4px 0 0">{{ d.createdAt | date:'dd.MM.yyyy HH:mm' }} · {{ d.performedByName }}</p>
+          </div>
+          <button class="btn btn--ghost btn--sm" (click)="startEditDiag(d)">Редактировать</button>
+        </div>
+      }
+    }
+
+    <!-- Works tab -->
+    @if (activeTab() === 'works') {
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-title">Добавить работу</div>
+        <form [formGroup]="workForm" (ngSubmit)="submitWork()">
+          <div class="form-row">
+            <div class="form-group" style="flex:2">
+              <label>Описание работы</label>
+              <input type="text" formControlName="description" />
+              @if (workForm.get('description')?.touched && workForm.get('description')?.errors?.['required']) {
+                <small class="field-error">Обязательное поле</small>
+              }
+              @if (workForm.get('description')?.errors?.['server']) {
+                <small class="field-error">{{ workForm.get('description')?.errors?.['server'] }}</small>
+              }
+            </div>
+            <div class="form-group">
+              <label>Цена (₽)</label>
+              <input type="number" formControlName="price" min="0" />
+              @if (workForm.get('price')?.touched && workForm.get('price')?.errors?.['min']) {
+                <small class="field-error">Цена не может быть отрицательной</small>
+              }
+              @if (workForm.get('price')?.errors?.['server']) {
+                <small class="field-error">{{ workForm.get('price')?.errors?.['server'] }}</small>
+              }
+            </div>
+          </div>
+          <button type="submit" class="btn btn--primary" style="margin-top:8px">Добавить</button>
+        </form>
+      </div>
+
+      @for (w of works(); track w.id) {
+        <div class="card" style="margin-bottom:8px">
+          @if (editingWorkId() === w.id) {
+            <form [formGroup]="editWorkForm" (ngSubmit)="submitEditWork()">
+              <div class="form-row">
+                <div class="form-group" style="flex:2">
+                  <label>Описание</label>
+                  <input type="text" formControlName="description" />
+                </div>
+                <div class="form-group">
+                  <label>Цена (₽)</label>
+                  <input type="number" formControlName="price" min="0" />
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;margin-top:8px">
+                <button type="submit" class="btn btn--primary btn--sm">Сохранить</button>
+                <button type="button" class="btn btn--ghost btn--sm" (click)="cancelEditWork()">Отмена</button>
+              </div>
+            </form>
+          } @else {
+            <div style="display:flex;justify-content:space-between;align-items:flex-start">
+              <div>
+                <strong>{{ w.description }}</strong> — <span class="text-muted">{{ w.price }} ₽</span>
+                @if (w.parts?.length) {
+                  <div style="margin-top:8px;padding-left:16px;border-left:2px solid var(--border)">
+                    <small class="text-muted">Запчасти:</small>
+                    @for (p of w.parts; track p.id) {
+                      <div style="font-size:13px">{{ p.itemName }} × {{ p.quantity }} = {{ p.price * p.quantity }} ₽</div>
+                    }
+                  </div>
+                }
+              </div>
+              <button class="btn btn--ghost btn--sm" (click)="startEditWork(w)">Редактировать</button>
+            </div>
+          }
+        </div>
+      } @empty {
+        <div class="empty-state"> <p>Нет выполненных работ</p> </div>
+      }
+    }
+
+    <!-- Materials tab -->
+    @if (activeTab() === 'materials') {
+      <div class="card" style="margin-bottom:16px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div class="card-title" style="margin:0">Запчасти в чеке</div>
+        </div>
+
+        @if (showPartForm()) {
+          <form [formGroup]="partForm" (ngSubmit)="submitPart()" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
+            <div class="form-row">
+              <div class="form-group">
+                <label>ID позиции склада *</label>
+                <input type="number" formControlName="inventoryItemId" min="1" />
+              </div>
+              <div class="form-group">
+                <label>Количество *</label>
+                <input type="number" formControlName="quantity" min="1" />
+              </div>
+              <div class="form-group">
+                <label>Цена за ед. (₽) *</label>
+                <input type="number" formControlName="price" min="0.01" step="0.01" />
+              </div>
+              <div class="form-group">
+                <label>Привязать к работе</label>
+                <select formControlName="workId">
+                  <option [ngValue]="null">Без работы</option>
+                  @for (w of works(); track w.id) {
+                    <option [ngValue]="w.id">{{ w.description }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+            <button type="submit" class="btn btn--primary btn--sm" style="margin-top:8px" [disabled]="partForm.invalid">Добавить</button>
+          </form>
+        }
+
+        @if (receipt()?.parts?.length) {
+          <div class="table-wrapper" style="margin-top:12px">
+            <table>
+              <thead><tr><th>Название</th><th>Кол-во</th><th>Цена</th><th>Сумма</th><th>Работа</th></tr></thead>
+              <tbody>
+                @for (p of receipt()!.parts; track p.id) {
+                  <tr>
+                    <td>{{ p.itemName }}</td>
+                    <td>{{ p.quantity }}</td>
+                    <td>{{ p.price }} ₽</td>
+                    <td>{{ p.price * p.quantity }} ₽</td>
+                    <td>{{ p.workDescription || '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+
+      <div class="toolbar">
+        <input type="search" placeholder="Поиск по складу..." style="flex:1;max-width:400px"
+          [value]="inventorySearch()" (input)="inventorySearch.set($any($event.target).value)" (keyup.enter)="searchInventory()" />
+        <button class="btn btn--primary" (click)="searchInventory()">Найти</button>
+      </div>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th></th>
+              <th>Название</th>
+              <th>Серийный №</th>
+              <th>Тип</th>
+              <th>Кол-во</th>
+              <th>Цена</th>
+              <th>Статус</th>
+              <th>Расход</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of inventory(); track item.id) {
+              <!-- Main row -->
+              <tr style="cursor:pointer" (click)="expandedInventoryId.set(expandedInventoryId() === item.id ? null : item.id)">
+                <td style="width:24px;color:var(--text-muted);font-size:12px">
+                  {{ expandedInventoryId() === item.id ? '▲' : '▼' }}
+                </td>
+                <td><strong>{{ item.name }}</strong></td>
+                <td>{{ item.serialNumber || '—' }}</td>
+                <td>
+                  @if (item.device) {
+                    <span class="badge badge--info">Устройство</span>
+                  } @else {
+                    <span class="badge badge--muted">Запчасть</span>
+                  }
+                </td>
+                <td>{{ item.quantity }}</td>
+                <td>{{ item.unitPrice }} ₽</td>
+                <td>
+                  @if (item.stockStatus === 'OUT_OF_STOCK') {
+                    <span class="badge badge--danger">Нет</span>
+                  } @else if (item.stockStatus === 'LOW_STOCK') {
+                    <span class="badge badge--warning">Мало</span>
+                  } @else {
+                    <span class="badge badge--success">В норме</span>
+                  }
+                </td>
+                <td (click)="$event.stopPropagation()">
+                  @if (item.serialNumber) {
+                    <!-- Serial item: always consume 1 whole unit -->
+                    <button class="btn btn--ghost btn--sm" (click)="consumeQty.set(1); consume(item)">
+                      Списать целиком
+                    </button>
+                  } @else {
+                    <div style="display:flex;gap:6px;align-items:center">
+                      <input type="number" [value]="consumeQty()" (input)="consumeQty.set(+$any($event.target).value)" style="width:60px" min="1" />
+                      <button class="btn btn--ghost btn--sm" (click)="consume(item)">Списать</button>
+                    </div>
+                  }
+                </td>
+              </tr>
+
+              <!-- Expanded detail row -->
+              @if (expandedInventoryId() === item.id) {
+                <tr>
+                  <td colspan="8" style="background:var(--bg-muted);padding:8px 16px 12px 48px;border-bottom:2px solid var(--border)">
+                    <div style="display:flex;flex-wrap:wrap;gap:12px 32px;font-size:13px">
+                      @if (item.serialNumber) {
+                        <div><span style="color:var(--text-muted);font-size:12px">Серийный номер: </span>{{ item.serialNumber }}</div>
+                      }
+                      @if (item.degreeWearName) {
+                        <div><span style="color:var(--text-muted);font-size:12px">Состояние: </span>{{ item.degreeWearName }}</div>
+                      }
+                      @if (item.preferredSupplierName) {
+                        <div><span style="color:var(--text-muted);font-size:12px">Поставщик: </span>{{ item.preferredSupplierName }}</div>
+                      }
+                      <div><span style="color:var(--text-muted);font-size:12px">Мин. запас: </span>{{ item.minStockLevel }}</div>
+                    </div>
+                  </td>
+                </tr>
+              }
+            } @empty {
+              <!-- B-08: distinguish "not searched yet" from "searched, no results" -->
+              @if (inventorySearched()) {
+                <tr><td colspan="8" class="text-muted" style="text-align:center">Ничего не найдено</td></tr>
+              } @else {
+                <tr><td colspan="8" class="text-muted" style="text-align:center">Введите запрос для поиска</td></tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</app-page-layout>
